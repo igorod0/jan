@@ -8,6 +8,7 @@ A high-performance inference server for MLX models, providing an OpenAI-compatib
 - **Streaming Support** - Server-Sent Events for real-time token streaming
 - **Tool Calling** - Support for function calls (OpenAI-compatible format)
 - **Multi-Model Support** - LLM and VLM model support
+- **Prompt Reuse** - Follow-up requests only read what is new in the conversation
 
 ## Requirements
 
@@ -118,6 +119,7 @@ mlx-server/
 │   └── MLXServer/
 │       ├── MLXServerCommand.swift    # CLI entry point
 │       ├── ModelRunner.swift          # Core inference engine
+│       ├── PromptCache.swift          # Copies of already-read prompts, for reuse
 │       ├── Server.swift               # HTTP server & API handlers
 │       ├── OpenAITypes.swift          # API type definitions
 │       ├── AnthropicTypes.swift       # Anthropic-compatible request/response types
@@ -135,6 +137,19 @@ mlx-server/
 1. **ModelRunner** - Manages model loading and inference (streaming and non-streaming)
 2. **MLXHTTPServer** - HTTP server with OpenAI-compatible endpoints
 3. **ActiveGenerations** - Tracks and manages cancellable generation tasks
+
+### Prompt reuse
+
+Chat clients resend the whole conversation on every turn. While reading a prompt, the
+server keeps copies of the model's cache at points the next request is likely to share
+(the end of the instructions and the end of the latest turn), and continues from the
+longest copy whose tokens match exactly. Prompts are read 512 tokens at a time, which
+lowers peak memory for some models, such as Qwen 3.5.
+
+- Copies use at most a sixteenth of physical RAM, up to 4 GB. Set `MLX_PROMPT_CACHE_MB`
+  to change the limit; `0` turns reuse off.
+- `timings.prompt_n` counts the prompt tokens read and `timings.cache_n` those reused.
+- Conversations with images or videos are read in full.
 
 ### Notes
 
@@ -157,6 +172,13 @@ Ensure the model directory contains:
 Change the port:
 ```bash
 --port 8081
+```
+
+## Testing
+
+```bash
+cd mlx-server
+xcodebuild test -scheme mlx-server -destination 'platform=OS X' -only-testing:MLXServerTests
 ```
 
 ## Benchmarking

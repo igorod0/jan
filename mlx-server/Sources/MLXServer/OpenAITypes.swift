@@ -298,7 +298,10 @@ struct ChatDelta: Codable {
 }
 
 struct TimingsInfo: Codable {
+    /// Prompt tokens read for this request, and those reused from an earlier
+    /// one. The whole prompt is the sum of both (as in llama.cpp).
     var prompt_n: Int?
+    var cache_n: Int?
     var predicted_n: Int?
     var predicted_per_second: Double?
     var prompt_per_second: Double?
